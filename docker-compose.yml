@@ -1,0 +1,47 @@
+services:
+  model-server:
+    build:
+      context: .
+      dockerfile: brie_model_server/Dockerfile
+    ports:
+      - "8000:8000"
+    environment:
+      - BRIE_INTERNAL_API_SECRET=${BRIE_INTERNAL_API_SECRET}
+      - BRIE_MODEL_CHECKPOINT=/models/checkpoint.pt
+      - BRIE_TOKENIZER_PATH=/models/tokenizer.json
+      - BRIE_DEVICE=cuda
+      - BRIE_CORS_ORIGINS=https://brieai.app,https://brieai-frontend.pages.dev
+    volumes:
+      - model-data:/models
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 30s
+      timeout: 10s
+      start_period: 120s
+      retries: 3
+
+  worker:
+    build:
+      context: brie_model_lab/cloudflare_worker
+      dockerfile: Dockerfile
+    ports:
+      - "8787:8787"
+    environment:
+      - BRIE_MODEL_SERVER_URL=http://model-server:8000
+      - BRIE_INTERNAL_API_SECRET=${BRIE_INTERNAL_API_SECRET}
+    depends_on:
+      model-server:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  model-data:
+    driver: local
