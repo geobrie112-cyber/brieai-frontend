@@ -1,0 +1,35 @@
+#brie-open,#brie-panel,#brie-saved{font:14px/1.45 system-ui,sans-serif;letter-spacing:0;color:#1d1d24;box-sizing:border-box;-webkit-font-smoothing:antialiased}
+#brie-open,#brie-panel button{cursor:pointer;display:inline-flex;justify-content:center;align-items:center;border:1px solid #dddde5;border-radius:12px;padding:9px 14px;gap:7px;background:white;font-weight:550;color:#272733}
+#brie-open{position:fixed;z-index:2147483500;right:60px;top:max(10px,env(safe-area-inset-top));font-size:13px;line-height:18px;padding:8px 14px;border-radius:20px;box-shadow:0 1px 3px #24214108;touch-action:manipulation}
+#brie-open:hover,#brie-panel button:hover{background:#f1f0fa}
+#brie-open svg{height:16px;width:16px}
+#brie-panel{position:fixed;inset:0;width:min(520px,calc(100vw - 24px));height:fit-content;max-height:calc(100dvh - 28px);padding:0;border:0;border-radius:22px;background:white;margin:auto;box-shadow:0 18px 92px #18193133;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;user-select:text;-webkit-user-select:text}
+#brie-panel::backdrop{background:#14132066;backdrop-filter:blur(4px)}
+#brie-form{display:flex;flex-direction:column;padding:23px 26px 0;gap:16px;margin:0}
+#brie-panel *{box-sizing:border-box}
+#brie-panel header,#brie-panel footer,#brie-panel .row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#brie-panel h2{font-size:25px;letter-spacing:-.8px;line-height:1.15;margin:4px 0 0}
+#brie-panel small{font-size:11px;font-weight:700;color:#6150b6;letter-spacing:1.5px}
+#brie-panel label,#brie-panel b{font-weight:600;font-size:14px;display:block}
+#brie-panel input[type=text],#brie-panel textarea{border:1px solid #d9d9e4;background:#fcfcfe;color:#202029;font:400 15px/1.5 system-ui,sans-serif;border-radius:11px;padding:10px 12px;width:100%;display:block;margin-top:6px;user-select:text;-webkit-user-select:text;caret-color:auto;touch-action:auto}
+#brie-panel textarea{resize:vertical;min-height:110px;max-height:42dvh}
+#brie-panel :focus-visible,#brie-open:focus-visible{outline:2px solid #7558d7;outline-offset:2px}
+#brie-panel p,#brie-panel details{color:#5b5b6d;font:400 13px/1.5 system-ui,sans-serif;margin:4px 0 0}
+#brie-panel summary{cursor:pointer;font-weight:570;color:#47425e}
+#brie-panel .choices{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}
+#brie-panel button{font:500 14px/1.35 system-ui,sans-serif;touch-action:manipulation}
+#brie-panel .choices button{font-size:12px;padding:6px 10px;border-radius:16px}
+#brie-panel #brie-close{border:0;border-radius:50%;padding:4px;width:34px;height:34px;font-size:24px;align-self:flex-start}
+#brie-panel .toggle{appearance:none;cursor:pointer;flex:none;width:42px;height:25px;border-radius:19px;background:#dcdce4;position:relative;transition:background .2s}
+#brie-panel .toggle:checked{background:#22212b}
+#brie-panel .toggle:before{content:'';position:absolute;left:4px;top:4px;width:17px;height:17px;border-radius:50%;background:white;transition:transform .2s}
+#brie-panel .toggle:checked:before{transform:translateX(17px)}
+#brie-panel #brie-status{font-size:12px;color:#30635e}
+#brie-panel #brie-status.warn,#brie-panel #brie-problem{color:#974419}
+#brie-panel #brie-problem:empty{display:none}
+#brie-panel footer{position:sticky;bottom:0;border-top:1px solid #ececf1;padding:15px 0;background:white}
+#brie-panel #brie-reset{margin-right:auto;padding-left:2px;color:#686877;border:0}
+#brie-panel #brie-save{background:#19191f;color:white;border-color:#19191f}
+#brie-saved{position:fixed;z-index:2147483501;top:64px;right:32px;padding:10px 15px;background:#20202a;color:white;border-radius:10px;box-shadow:0 4px 12px #18193016}
+@media(max-width:500px){#brie-open{right:48px;font-size:12px;padding:8px 10px}#brie-panel input[type=text],#brie-panel textarea{font-size:16px}#brie-form{padding:16px 16px 0;gap:13px}#brie-panel footer button{font-size:13px;padding:8px 10px}}
+@media(max-width:365px){#brie-open span{display:none}}

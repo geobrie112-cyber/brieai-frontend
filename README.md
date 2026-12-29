@@ -34,6 +34,34 @@ Flutter app (Material 3, streaming UI)
 - **GQA**: Grouped Query Attention for inference efficiency
 - **KV Cache**: For fast autoregressive generation
 
+## Personalize BRIE on the web
+
+Choose **My rules** at the top right. Enter a preferred name and one rule per line.
+Only recognized lines apply. A line marked inactive is a note. Examples include
+
+- Keep answers short
+- Show steps
+- No web search
+- My course is Electrical Engineering
+- When I say focus, reply Time to study
+- When I mention exams, remind me to review formulas
+- Honesty is important
+- Avoid spoilers
+
+“Show steps” applies to supported calculations. Topic reminders use whole words.
+Principles work as reminders when their subject appears, not automatic moral reasoning.
+Exact reply shortcuts take priority, then the first matching topic. Keep private data
+out of the rules. Settings stay in browser storage and do not sync between devices.
+Matching preferences travel to the BRIE Worker with messages. Chat and replies can
+be logged by the existing server. Use **Reset** and **Save rules** to clear preferences.
+The **Use recent chat** switch controls context sent with the next question. It does
+not delete messages or turn off history storage.
+
+The HTML entry point loads web/personalize.js before Flutter. The web integration
+adds preferences only to the two BRIE Workers' chat requests. The existing Flutter
+build remains usable. Native builds do not include this web panel. Run
+`node test/personalize.cjs` to check rule matching and history preparation.
+
 ## Run Flutter
 
 ```powershell

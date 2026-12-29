@@ -29,10 +29,57 @@
   <!-- Favicon -->
   <link rel="icon" type="image/png" href="favicon.png"/>
 
-  <title>brieai</title>
+  <title>BRIE AI</title>
+  <link rel="stylesheet" href="personalize.css">
   <link rel="manifest" href="manifest.json">
 </head>
 <body>
+  <button id="brie-open" type="button" aria-label="My rules" aria-haspopup="dialog" title="My rules">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+      <path d="M3 6h4m6 0h8M3 18h10m6 0h2"/><circle cx="10" cy="6" r="3"/><circle cx="16" cy="18" r="3"/>
+    </svg><span>My rules</span>
+  </button>
+  <div id="brie-saved" role="status" hidden></div>
+  <dialog id="brie-panel" aria-labelledby="brie-title">
+    <form id="brie-form">
+      <header>
+        <div><small>BRIE AI</small><h2 id="brie-title">My rules</h2></div>
+        <button id="brie-close" type="button" aria-label="Close">×</button>
+      </header>
+      <label>Call me
+        <input id="brie-name" type="text" placeholder="Your preferred name" maxlength="38" autocomplete="off">
+      </label>
+      <div>
+        <label for="brie-rules">Personal instructions</label>
+        <p>Use one line per rule. Add a preference, fact or principle.</p>
+        <textarea id="brie-rules" rows="4" maxlength="1800" placeholder="Keep answers short&#10;My course is Electrical Engineering&#10;When I say focus, reply Time to study"></textarea>
+        <p id="brie-status" aria-live="polite"></p>
+        <div class="choices">
+          <button type="button" data-rule="Keep answers short">+ Brief answers</button>
+          <button type="button" data-rule="Show steps">+ Math steps</button>
+          <button type="button" data-rule="Use bullet points">+ Bullets</button>
+          <button type="button" data-rule="No web search">+ No web search</button>
+        </div>
+        <details><summary>Examples for facts, principles and replies</summary>
+          <p>Save up to 12 facts using “My course is Mathematics” or “Project = Solar tracker”. Ask “What is my project?” to recall one.</p>
+          <p>For a personal boundary, try “Avoid spoilers”. For a reminder, try “When I mention exams, remind me to review formulas”. The first matching topic gives a fixed reply.</p>
+          <p>“Honesty is important” adds a principle. BRIE repeats it when you mention honesty. Ask “What are my principles?” to see a short list.</p>
+          <p>Use “When I say focus, reply Time for a study break” to set an exact chat shortcut. Only recognized rules apply. Other lines stay here as notes.</p>
+        </details>
+      </div>
+      <label class="row" for="brie-history"><span><b>Use recent chat</b><p>Let BRIE refer to previous messages in this chat. Turning this off keeps your saved rules.</p></span><input class="toggle" id="brie-history" type="checkbox" role="switch" checked></label>
+      <div><p>Your settings stay in this browser. BRIE receives active preferences, matching facts and recent context to answer you. Avoid sensitive data. Clearing chat leaves your saved rules intact.</p>
+        <p id="brie-problem" role="alert"></p>
+      </div>
+      <footer>
+        <button type="button" id="brie-reset">Reset</button>
+        <button type="button" id="brie-cancel">Cancel</button>
+        <button type="submit" id="brie-save">Save rules</button>
+      </footer>
+    </form>
+  </dialog>
+  <script src="personalize.js"></script>
+
   <!--
     You can customize the "flutter_bootstrap.js" script.
     This is useful to provide a custom configuration to the Flutter loader
