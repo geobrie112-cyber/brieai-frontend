@@ -57,6 +57,10 @@
     if(last?.role==='user'&&last.content===body.message)turns.pop();
     const history=preferences.useHistory?turns.filter(t=>t&&['assistant','user'].includes(t.role)&&typeof t.content==='string')
       .map(t=>({role:t.role,content:t.content.slice(0,1600)})):[];
+    if(settings.scope===true || /^\/legal(?:\s|$)/i.test(body.message.trim()) || body.mode==='pentest-legal'){
+      const {brief,bullets,useHistory}=preferences;
+      return {...body,mode:'pentest-legal',preferences:{brief,bullets,useHistory,noWeb:true},conversationHistory:history};
+    }
     return {...body,preferences,conversationHistory:history};
   }
   if (typeof document==='undefined') {
@@ -96,7 +100,17 @@
   };
   const byId=id=>document.getElementById('brie-'+id);
   const button=byId('open'),dialog=byId('panel'),form=byId('form'),name=byId('name'),rules=byId('rules'),history=byId('history');
-  const data=()=>({name:compact(name.value),rules:rules.value,history:history.checked});
+  const scope=byId('scope');
+  const data=()=>({name:compact(name.value),rules:rules.value,history:history.checked,scope:scope.checked});
+  function indicator(settings){
+    const active=settings.scope===true;
+    const text=button.querySelector('span');
+    if(text)text.textContent=active?'Scope on':'My rules';
+    button.className=active?'scope-active':'';
+    button.title=active?'BRIE Scope is on. Open My rules to turn it off.':'My rules';
+  }
+  indicator(readSettings());
+  window.addEventListener('storage',event=>{if(!event.key||event.key===storageKey)indicator(readSettings());});
   function preview(){
     const {active,unknown}=compile(data());
     byId('status').textContent=active+' active '+(active===1?'rule':'rules')+(unknown.length?' · Not applied — check line '+unknown.join(', '):'');
@@ -106,6 +120,7 @@
     name.value=obj.name;
     rules.value=obj.rules;
     history.checked=obj.history!==false;
+    scope.checked=obj.scope===true;
     byId('problem').textContent='';
     preview();
   }
@@ -115,7 +130,7 @@
   dialog.addEventListener('keydown',e=>e.stopPropagation());
   dialog.addEventListener('keyup',e=>e.stopPropagation());
   rules.addEventListener('input',preview);
-  byId('reset').onclick=()=>{fill({name:'',rules:'',history:true});byId('problem').textContent='Save to clear your rules and name, or cancel to keep them.';};
+  byId('reset').onclick=()=>{fill({name:'',rules:'',history:true});byId('problem').textContent='Save to reset your settings, or cancel to keep them.';};
   for(const item of dialog.querySelectorAll('button[data-rule]')){
     item.onclick=()=>{
       const value=item.dataset.rule;
@@ -135,9 +150,10 @@
       byId('problem').textContent='Use letters, digits, spaces, apostrophes, dots or hyphens in the name.';return;
     }
     try {
-      if(!next.rules.trim()&&!next.name&&next.history)localStorage.removeItem(storageKey);
+      if(!next.rules.trim()&&!next.name&&next.history&&!next.scope)localStorage.removeItem(storageKey);
       else localStorage.setItem(storageKey,JSON.stringify(JSON.stringify(next)));
     }catch{byId('problem').textContent='This browser cannot save preferences. Check site storage permissions.';return;}
+    indicator(next);
     dialog.close();
     const toast=byId('saved');
     const count=compile(next).unknown.length;

@@ -34,6 +34,12 @@ Flutter app (Material 3, streaming UI)
 - **GQA**: Grouped Query Attention for inference efficiency
 - **KV Cache**: For fast autoregressive generation
 
+## BRIE Scope on the web
+
+Open **My rules**, turn on **BRIE Scope** and select **Save rules**. Type `/legal` for the study guide, or ask `/legal What belongs in a penetration test report?` without changing your settings. Try `example`, `quiz me` or `show answer` after a lesson with recent chat enabled. Select **Scope on** to reopen the panel and switch back to general chat.
+
+This mode covers authorization, scope, handling records and reporting. Country-specific references cover selected Zambian laws. It offers educational guidance and cannot approve an engagement. Personal principles are separate from the legal sources. In this mode the web client sends just the relevant formatting and history settings. Avoid sensitive case information.
+
 ## Personalize BRIE on the web
 
 Choose **My rules** at the top right. Enter a preferred name and one rule per line.

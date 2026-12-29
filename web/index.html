@@ -30,7 +30,7 @@
   <link rel="icon" type="image/png" href="favicon.png"/>
 
   <title>BRIE AI</title>
-  <link rel="stylesheet" href="personalize.css">
+  <link rel="stylesheet" href="personalize.css?v=32">
   <link rel="manifest" href="manifest.json">
 </head>
 <body>
@@ -46,6 +46,10 @@
         <div><small>BRIE AI</small><h2 id="brie-title">My rules</h2></div>
         <button id="brie-close" type="button" aria-label="Close">×</button>
       </header>
+      <label class="row scope" for="brie-scope">
+        <span><b>BRIE Scope</b><p>Focus this browser on the legal side of penetration testing. Study permission, privacy and reporting without a web search. Type /legal for all 17 lessons.</p></span>
+        <input class="toggle" id="brie-scope" type="checkbox" role="switch" aria-label="BRIE Scope">
+      </label>
       <label>Call me
         <input id="brie-name" type="text" placeholder="Your preferred name" maxlength="38" autocomplete="off">
       </label>
@@ -78,7 +82,7 @@
       </footer>
     </form>
   </dialog>
-  <script src="personalize.js"></script>
+  <script src="personalize.js?v=32"></script>
 
   <!--
     You can customize the "flutter_bootstrap.js" script.

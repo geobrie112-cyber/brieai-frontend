@@ -33,3 +33,10 @@ assert.match(compile(personal,'Any spoilers?').preferences.shortcut,/skip/);
 assert.match(compile(personal,'My exams are next week.').preferences.shortcut,/review formulas/);
 assert.equal(compile(personal,'What is dishonesty?').preferences.shortcut,undefined);
 console.log('BRIE web rule and context tests passed');
+
+const scoped=prepare({...request,message:'focus'},{...settings,scope:true});
+assert.equal(scoped.mode,'pentest-legal');
+assert.deepEqual(scoped.preferences,{brief:true,bullets:true,noWeb:true,useHistory:true});
+assert.equal(prepare({...request,message:'/legal privacy'},settings).mode,'pentest-legal');
+assert.equal(prepare({...request,message:'/legalism'},settings).mode,'general');
+assert.deepEqual(prepare(request,{...settings,scope:true,history:false}).conversationHistory,[]);

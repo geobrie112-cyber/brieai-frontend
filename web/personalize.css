@@ -33,3 +33,7 @@
 #brie-saved{position:fixed;z-index:2147483501;top:64px;right:32px;padding:10px 15px;background:#20202a;color:white;border-radius:10px;box-shadow:0 4px 12px #18193016}
 @media(max-width:500px){#brie-open{right:48px;font-size:12px;padding:8px 10px}#brie-panel input[type=text],#brie-panel textarea{font-size:16px}#brie-form{padding:16px 16px 0;gap:13px}#brie-panel footer button{font-size:13px;padding:8px 10px}}
 @media(max-width:365px){#brie-open span{display:none}}
+
+#brie-panel .scope{padding:13px 14px;border-radius:14px;background:#f4f2ff;color:#49388f;gap:16px}
+#brie-panel .scope p{color:#524b6b}
+#brie-panel .scope .toggle:checked,#brie-open.scope-active{background:#5341a1;color:#fff;border-color:#5341a1}
