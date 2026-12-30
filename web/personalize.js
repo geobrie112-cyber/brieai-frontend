@@ -78,6 +78,42 @@
   }
   // Adapt only BRIE chat requests, before Flutter's web HTTP client starts.
   // Do not inspect session responses, credentials, or calls to unrelated origins.
+  const localTag='BRIE Reason 1 · Local';
+  function enabled(){
+    try{return localStorage.getItem('brie-full-chat')==='1'}catch{return false}
+  }
+  function badge(){
+    const button=document.getElementById('brie-train');
+    if(!button)return;
+    button.querySelector('span').textContent=enabled()?'Local 11.6M':'Training';
+    button.style.background=enabled()?'#c9f5e4':'';
+    button.title=enabled()?'Your trained Reason 1 model is active. Open training settings.':'Training studio';
+  }
+  badge();addEventListener('storage',badge);addEventListener('pageshow',badge);
+  async function localReply(message){
+    const model=await new Promise((resolve,reject)=>{
+      const req=indexedDB.open('brie-studio',1);
+      req.onupgradeneeded=()=>req.result.createObjectStore('models');
+      req.onerror=()=>reject(req.error);
+      req.onsuccess=()=>{
+        const db=req.result,op=db.transaction('models').objectStore('models').get('reason1');
+        op.onsuccess=()=>resolve(op.result);
+        op.onerror=()=>reject(op.error);
+        db.close();
+      };
+    });
+    if(!model)return 'Open Training and save a full model in this browser first.';
+    const worker=new Worker('/full.js',{type:'module'});
+    let timer;
+    try{
+      return await new Promise((ok,fail)=>{
+        timer=setTimeout(()=>fail(Error('Local inference timeout')),60000);
+        worker.onerror=fail;
+        worker.onmessage=({data})=>data.error?fail(Error(data.error)):ok(data.answer);
+        worker.postMessage({ask:message,model},[model.w.buffer]);
+      });
+    }finally{clearTimeout(timer);worker.terminate()}
+  }
   const send=window.fetch.bind(window);
   const allowed=new Set(['https://brie-api.geobrie112.workers.dev','https://brie-tiny-api.geobrie112.workers.dev']);
   window.fetch=async function(input,init) {
@@ -87,6 +123,23 @@
     const req=new Request(input,init);
     const body=await req.clone().json();
     if(typeof body?.message!=='string')return send(req);
+    const cmd=/^\/trained(?:\s+|$)/i;
+    if(enabled()||cmd.test(body.message.trim())){
+      const answer=await localReply(body.message.trim().replace(cmd,'')).catch(()=>'Could not load your local model. Open Training to check it. No cloud fallback was used.');
+      const reply=localTag+'\n\n'+answer;
+      const meta={conversationId:body.conversationId||crypto.randomUUID(),answerSource:'local_reason1',contextTurns:0};
+      if(url.pathname.endsWith('/stream')){
+        const event=(name,data)=>'event: '+name+'\ndata: '+JSON.stringify(data)+'\n\n';
+        return new Response(event('meta',meta)+event('token',{token:reply})+event('done',{}),{headers:{'Content-Type':'text/event-stream; charset=utf-8'}});
+      }
+      return Response.json({...meta,reply,model:'brie-reason-1-local',modelUsed:true,sources:[],fromScratch:true});
+    }
+    // Remove local exchanges before sending history to the normal cloud assistant.
+    if(Array.isArray(body.conversationHistory)){
+      const isLocal=t=>t?.role==='assistant'&&String(t.content).includes(localTag);
+      body.conversationHistory=body.conversationHistory.filter((t,i,arr)=>!isLocal(t)&&
+        !(t?.role==='user'&&(cmd.test(String(t.content).trim())||isLocal(arr[i+1]))));
+    }
     const next=prepare(body,readSettings());
     const response=await send(new Request(req,{body:JSON.stringify(next)}));
     if(response.status===401){try{localStorage.removeItem('flutter.brie_api_token');}catch{}}
@@ -162,3 +215,4 @@
     clearTimeout(timer);timer=setTimeout(()=>toast.hidden=true,2900);
   };
 })();
+
