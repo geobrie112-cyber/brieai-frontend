@@ -1,0 +1,44 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self';style-src 'unsafe-inline';object-src 'none';base-uri 'none';form-action 'none'">
+<title>Training studio · BRIE AI</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f7fb;color:#22273b;font:15px/1.5 system-ui,sans-serif}header,main{max-width:1120px;margin:auto;padding:22px 26px}header,.line{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}header{border-bottom:1px solid #dfe2eb}header b{letter-spacing:2px}a{color:#5340ad;text-decoration:none;font-weight:600}h1{font-size:clamp(28px,4vw,38px);line-height:1.2;letter-spacing:-1.3px;margin:6px 0}h2{font-size:18px;margin:0 0 14px}p,small,summary{color:#596178;font-size:14px;margin:6px 0 14px}summary{cursor:pointer;margin:10px 0}.grid{display:grid;grid-template-columns: minmax(0, 4fr) minmax(0, 6fr);gap:18px;margin:22px 0 18px}section{background:white;border-radius:18px;padding:24px;border:1px solid #e2e4ee;box-shadow:0 4px 12px #28285704;min-width:0}
+button,.btn,input,textarea,select{font:inherit;border:1px solid #d8dbea;border-radius:10px;background:white;color:inherit;padding:10px 13px;min-width:0}button,.btn{font-size:14px;font-weight:600;cursor:pointer}button:hover,.btn:hover{border-color:#5744c6}button:disabled{opacity:.48;cursor:default}.primary{background:#5744c6;color:white;border-color:#5744c6;flex:1}label{font-size:14px;font-weight:600}textarea{width:100%;resize:vertical;font:13px/1.55 monospace}select{display:block;width:100%;margin:6px 0 14px}.line label{flex:1}.drop{display:block;border:1.5px dashed #aca4dc;background:#f7f6ff;text-align:center;padding:18px;margin:10px 0;color:#5141b0;overflow-wrap:anywhere}.drop:focus-within{outline:2px solid #5341a1}.drop input{position:absolute;opacity:0;width:1px;height:1px;padding:0}.tag{color:#246859;background:#e2f6ee;padding:6px 12px;border-radius:20px;font-size:13px;font-weight:600}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:16px 0}.stats div{background:#f6f7fb;border-radius:12px;padding:12px;font-size:13px;color:#5e647b}.stats b{display:block;font-size:22px;color:#22273b;font-variant-numeric:tabular-nums}progress{accent-color:#5744c6;width:100%;height:13px}svg{width:100%;display:block}#reply{background:#f6f7fb;white-space:pre-wrap;padding:16px;border-radius:12px;overflow-wrap:anywhere}#query{flex:1}#ask{flex:0 0 auto}#status{overflow-wrap:anywhere}#status.bad{color:#a93128}.tools{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0}#erase{color:#ae3636}footer{padding:16px 0;color:#596178;font-size:13px}
+@media(max-width:760px){.grid{grid-template-columns:1fr}main,header{padding:16px}section{padding:16px}.stats div{padding:8px}.stats b{font-size:18px}#query{width:100%;flex-basis:65%}}
+</style></head><body>
+<header><b>✦ BRIE AI</b><a href="/">← Back to chat</a></header>
+<main><div class="line"><h1>Training studio</h1><span class="tag">● On this device</span></div>
+<p>Build a personal word model with BRIE Reason 1 features. Training uses your browser’s CPU. Keep this tab open.</p>
+<div class="grid"><section>
+<div class="line"><h2>Dataset</h2><button id="sample">Load example</button></div>
+<label class="drop btn" id="drop"><input id="file" type="file" accept=".txt,.tsv,.jsonl"><span id="filename">Choose a file or drop it here</span><br><small>TXT · TSV · JSONL &nbsp; / &nbsp; 1 MB max</small></label>
+<label for="raw">Preview and edit</label>
+<textarea rows="6" id="raw" maxlength="1000000" placeholder="Paste text here or load the example…" spellcheck="false"></textarea>
+<small id="size">0 rows</small>
+<details><summary>How to format your data</summary>
+<p>Use one sentence per line for text generation, or one prompt and answer separated by a tab. For JSONL, use one object per line.</p>
+<code>{"prompt":"Unit of power?","completion":"Watt."}</code>
+<p>No header. Up to 1,500 rows, 96 tokens per field, 12,000 reply tokens and 1,024 distinct reply tokens. With 10+ rows the last 10% (rounded down) are reserved for validation.</p></details>
+<div class="line"><label>Epochs<select id="epochs"><option>1</option><option>5</option><option selected>15</option><option>30</option><option>60</option></select></label><label>Learning rate<select id="rate"><option>0.05</option><option selected>0.2</option><option>0.4</option></select></label></div>
+<label><input type="checkbox" id="resume" disabled> Continue from saved weights</label>
+<div class="line" style="margin-top:14px"><button id="start" class="primary">Start training</button><button disabled id="stop">Stop</button></div>
+</section>
+<section><div class="line"><h2>Training progress</h2><small id="time">0s elapsed</small></div>
+<div class="line"><b id="phase">Ready</b><b id="pct">0%</b></div><progress id="bar" max="1" value="0"></progress>
+<div class="stats"><div>Epoch<b id="epoch">—</b></div><div>Loss<b id="loss">—</b></div><div>Token accuracy<b id="acc">—</b></div></div>
+<div class="line"><b>Loss by epoch</b><small><span style="color:#5744c6">● Train</span> &nbsp; <span style="color:#147d71">● Validation</span></small></div>
+<svg id="chart" role="img" aria-label="Loss by epoch" viewBox="0 0 500 192"></svg>
+<p id="stats">Lower loss means better next-word predictions on these examples.</p>
+<div id="status" role="status">Load the electrical engineering example to try a first run.</div>
+</section></div>
+<section><div class="line"><h2>Personal model</h2><span class="tag">BRIE Personal 1</span></div>
+<p id="saved">Checking this browser…</p>
+<div class="tools"><button id="export" disabled>Export model</button><button id="import">Import model</button><input hidden id="restore" type="file" accept=".json"><button disabled id="erase">Delete model</button></div>
+<form id="test" class="line"><input id="query" aria-label="Test prompt" maxlength="600" placeholder="Ask about your training data"><button class="primary" id="ask" disabled>Generate</button></form>
+<div id="reply" hidden aria-live="polite"></div>
+<p>For plain text, leave the prompt empty. Small datasets can lead to repeated or memorized phrases. Token accuracy measures training predictions, not factual correctness.</p>
+</section>
+<footer>Data stays in this browser. Training updates a small output layer over fixed word features. It leaves BRIE’s public chat and Reason 1 weights unchanged. Each successful run replaces the local model. Export before switching devices or clearing site storage. Model files contain learned vocabulary.</footer>
+</main><script src="studio.js"></script></body></html>
