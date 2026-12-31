@@ -12,7 +12,7 @@ root.innerHTML='<style>'+
 '<section><h3>Read a book</h3><p>PDF with text, TXT or Markdown · up to 32 MB and 3 million characters. Processed on this device. PDF tools load from jsDelivr.</p>'+
 '<div class="row"><input id="file" type="file" accept=".pdf,.txt,.md"><button id="clear">Unload</button></div><p id="status" role="status"></p>'+
 '<form id="find" hidden><input id="question" placeholder="Search the whole book" aria-label="Book question"><button class="go">Find</button><button type="button" id="overview">Overview</button></form><article id="passages"></article></section>'+
-'<section><h3>Verified learning</h3><p>Review the latest cited research. Confirm only after checking its sources. BRIE automatically recalls approved notes for matching questions in Fast and Deep. Up to 40 entries stay in this browser.</p><article id="review"></article><div id="links"></div><div class="row"><button id="approve" disabled>Confirm & learn</button><button id="forget">Clear notes</button></div><p id="saved"></p></section>'+
+'<section><h3>Verified learning</h3><p>Review the latest cited research. Confirm only after checking its sources. BRIE automatically recalls approved notes for matching questions in Fast and Deep. A small neural network learns to match related terms after each approval. Up to 40 entries stay in this browser.</p><article id="review"></article><div id="links"></div><div class="row"><button id="approve" disabled>Confirm & learn</button><button id="forget">Clear notes</button></div><p id="saved"></p><form id="related"><input id="topic" aria-label="Find related notes" placeholder="Search approved notes"><button class="go">Match</button></form><article id="matches"></article></section>'+
 '<section><h3>Try in chat</h3><p>motor 50 Hz 4 poles 1440 rpm<br>rc 1 kohm 1 uF<br>3-phase 400 V 10 A 0.8<br>2x + y = 7, x - y = 2</p></section></dialog>';
 const el=id=>root.getElementById(id),dialog=root.querySelector("dialog");
 const get=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
@@ -54,11 +54,11 @@ const key=q=>q.toLowerCase().replace(/^\/(?:research|deep|fast|search)\s+/,"").r
 const list=()=>get("brie.notes",[]);
 const count=()=>el("saved").textContent=list().length+" saved on this device";
 count();
-el("forget").onclick=()=>{if(confirm("Remove all approved BRIE notes from this device?")){set("brie.notes",[]);count()}};
+el("forget").onclick=()=>{if(confirm("Remove all approved BRIE notes from this device?")){set("brie.notes",[]);count();retrain()}};
 el("approve").onclick=()=>{
  if(!pending)return;
  const saved=set("brie.notes",[pending,...list().filter(x=>x.key!==pending.key)].slice(0,40));
- if(saved){count();el("approve").disabled=true}else el("saved").textContent="Browser storage unavailable.";
+ if(saved){count();retrain();el("approve").disabled=true}else el("saved").textContent="Browser storage unavailable.";
 };
 
 // Bounded expression grammar. No eval, implicit units or executable input.
@@ -137,6 +137,103 @@ function analyze(q, brief) {
   if(neg.some(([a,b])=>paths.has(a)&&b===goal[2]||paths.has(b)&&a===goal[2]))return "The classes are disjoint according to the premises.";
   return "Insufficient evidence. The given relationships do not establish that classification.";
 }
+
+// Private, supervised topic classifier. Only owner-approved text enters training.
+// Sparse first layer, tanh hidden units and softmax. Rebuilt from local notes.
+function trainTopics(){
+ const tokens=s=>Array.from(new Set((s.toLowerCase().match(/[\p{L}0-9]{3,32}/gu)||[]).map(t=>t.replace(/s$/,"")).filter(t=>!["the","and","for","with","that","from","what","which","how","about","are","explain","more","thi","related","reading","duckduckgo","crossref","paper","book","hacker","new","discussion","open","library","free","dictionary","wikipedia","tell","does","can","into","its","have","wa"].includes(t))));
+ const D=48;
+ let notes=[],input,output,seed;
+ const random=()=>{seed=(Math.imul(1664525,seed)+1013904223)>>>0;return seed/4294967296};
+ const row=()=>Float32Array.from({length:D},()=>0.28*(random()-.5));
+ function step(words,target){
+   const hidden=new Float32Array(D),grad=new Float32Array(D);
+   const scale=1/Math.sqrt(words.length||1);
+   for(const w of words){
+     const v=input.get(w);if(!v)continue;
+     for(let j=0;j<D;j++)hidden[j]+=scale*v[j];
+   }
+   for(let j=0;j<D;j++)hidden[j]=Math.tanh(hidden[j]);
+   const probs=output.map(v=>{
+     let z=0;for(let j=0;j<D;j++)z+=v[j]*hidden[j];return Math.exp(z);
+   });
+   const total=probs.reduce((a,b)=>a+b,0);
+   for(let i=0;i<probs.length;i++){
+     probs[i]/=total;if(target===undefined)continue;
+     const delta=0.18*((i===target?1:0)-probs[i]);
+     for(let j=0;j<D;j++){
+       grad[j]+=delta*output[i][j];output[i][j]+=delta*hidden[j];
+     }
+   }
+   if(target!==undefined)for(const w of words){
+     const v=input.get(w);
+     for(let j=0;j<D;j++)v[j]+=scale*grad[j]*(1-hidden[j]**2);
+   }
+   return probs;
+ }
+ onmessage=({data})=>{
+   if(data.notes){
+     seed=83;input=new Map();notes=data.notes;output=Array.from({length:notes.length+1},row);
+     const examples=[];
+     notes.forEach((note,i)=>{
+       const title=tokens(note.key),body=tokens(note.text.split("Related reading")[0]).slice(0,90);
+       for(const w of [...title,...body])if(!input.has(w))input.set(w,row());
+       if(title.length)examples.push([title,i]);
+       for(let j=0;j<body.length;j+=8)examples.push([[...title,...body.slice(j,j+8)],i]);
+     });
+     for(let epoch=0;epoch<18;epoch++){
+       for(let j=examples.length-1;j>0;j--){
+         const k=Math.floor(random()*(j+1));[examples[j],examples[k]]=[examples[k],examples[j]];
+       }
+       for(const [xs,i] of examples){
+         step(xs,i);
+         if(xs.length>1)step(xs.filter(()=>random()>.4),i);
+       }
+     }
+     postMessage({ready:notes.length});return;
+   }
+   const words=tokens(data.query).filter(t=>input.has(t));
+   if(!words.length){postMessage({hits:[]});return}
+   const p=step(words);
+   const hits=notes.map((n,i)=>{
+     const terms=new Set(tokens(n.key+" "+n.text.split("Related reading")[0]));
+     const overlap=words.filter(w=>terms.has(w)).length;
+     return {i,score:p[i]*overlap/words.length};
+   }).filter(n=>n.score>0).sort((a,b)=>b.score-a.score).slice(0,3);
+   postMessage({hits:hits.map(h=>notes[h.i])});
+ };
+}
+let trainer;
+function retrain(){
+ trainer?.terminate();
+ el("matches").replaceChildren();
+ if(!list().length){trainer=null;return}
+ const url=URL.createObjectURL(new Blob(["("+trainTopics.toString()+")()"],{type:"text/javascript"}));
+ trainer=new Worker(url);
+ URL.revokeObjectURL(url);
+ trainer.onmessage=({data})=>{
+   if(data.ready){el("saved").textContent=data.ready+" saved · Local topic model ready";return}
+   el("matches").replaceChildren();
+   if(!data.hits.length)el("matches").textContent="No matching approved topic.";
+   for(const n of data.hits){
+     const block=document.createElement("details"),title=document.createElement("summary");
+     title.textContent=n.key+" · "+n.date;block.append(title,document.createTextNode(n.text+"\n"));
+     for(const url of n.links){
+       if(!/^https:\/\//.test(url))continue;
+       const a=document.createElement("a");a.href=url;a.target="_blank";a.rel="noopener noreferrer";a.textContent=new URL(url).hostname+" ↗ ";block.append(a);
+     }
+     el("matches").append(block);
+   }
+ };
+ trainer.postMessage({notes:list()});
+}
+el("related").onsubmit=e=>{
+ e.preventDefault();
+ if(!trainer){el("matches").textContent="Confirm a cited answer first.";return}
+ trainer.postMessage({query:el("topic").value.slice(0,300)});
+};
+window.addEventListener("storage",e=>{if(e.key==="brie.notes"||!e.key){count();retrain()}});
+retrain();
 
 window.brieDesk={calculate:analyze,mode:()=>mode.toLowerCase(),recall:q=>{
  const n=list().find(n=>n.key===key(q));
