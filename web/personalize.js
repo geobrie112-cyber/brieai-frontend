@@ -114,11 +114,11 @@
       });
     }finally{clearTimeout(timer);worker.terminate()}
   }
-  let publicWorker,sequence=0;
-  function publishedReply(message,explicit){
+  let publicWorker,knowledgeWorker,sequence=0;
+  function publishedReply(message,explicit,context){
     return new Promise(resolve=>{
-      publicWorker??=new Worker('/public-chat.js',{type:'module'});
-      const id=++sequence,worker=publicWorker;
+      const worker=context?(knowledgeWorker??=new Worker('/knowledge.js',{type:'module'})):(publicWorker??=new Worker('/public-chat.js',{type:'module'}));
+      const id=++sequence;
       const finish=answer=>{
         clearTimeout(timer);worker.removeEventListener('message',receive);worker.removeEventListener('error',fail);
         resolve(answer);
@@ -128,7 +128,7 @@
       const timer=setTimeout(fail,18000);
       worker.addEventListener('message',receive);
       worker.addEventListener('error',fail);
-      worker.postMessage({message,explicit,id});
+      worker.postMessage({message,explicit,id,context});
     });
   }
   const send=window.fetch.bind(window);
@@ -145,22 +145,36 @@
     const explicit=pub.test(msg),local=!explicit&&(enabled()||cmd.test(msg));
     const prefs=readSettings();
     let answer='',label=localTag;
-    if(local){
+    const general=/^\/general(?:\s+|$)/i.test(msg);
+    const ordinary=!msg.startsWith('/')&&!compile(prefs,msg).preferences.shortcut;
+    const study=/\b(gran\w+|data|fine[rs]?|coarse[rs]?|intervals?)\b/i.test(msg);
+    const follow=/^(?:what about|what else|give me|example|tell me more|explain|go on|quiz me|simplify|more|why|i am confused|how so|can you give|continue|what do you mean)/i.test(msg);
+    const turns=prepare(body,prefs).conversationHistory;
+    const recent=turns.slice(-4).some(t=>t.role==='assistant'&&t.content.includes('BRIE · Knowledge'));
+    const domain=prefs.scope||body.mode==='pentest-legal';
+    const eligible=general||ordinary&&(!local&&!domain||study||recent&&follow||/^(what is|what are|what does|explain|define|compare|is a |is an |who is|how are you|hello|hey|hi |tell me about|give me an example|what's|what is the difference)/i.test(msg)&&!/(scope|security|cyber|audit|privacy|consent|evidence|pentest|legal|attack|vulnerabil|malware|report|permission)/i.test(msg));
+    if(eligible&&msg.length<400){
+      label='BRIE · Knowledge';
+      answer=await publishedReply(msg.replace(/^\/general\s*/i,''),false,{history:turns,brief:compile(prefs,msg).preferences.brief,name:compile(prefs,msg).preferences.name}).catch(()=>'');
+      if(general&&!answer)answer='I could not identify that topic. Try a shorter term or name the subject.';
+    }
+    if(!answer&&local){
+      label=localTag;
       answer=await localReply(msg.replace(cmd,'')).catch(()=>'Could not load your local model. Open Training to check it. No cloud fallback was used.');
       if(!answer)answer='No matching method in this local pack. Try /published or turn off local mode for regular chat.';
-    }else if(explicit||(!msg.startsWith('/')&&!prefs.scope&&body.mode!=='pentest-legal'&&!compile(prefs,msg).preferences.shortcut)){
+    }else if(!answer&&(explicit||ordinary&&!domain)){
       label='BRIE Reason 1 · Published';
       answer=await publishedReply(msg.replace(pub,''),explicit).catch(()=>'');
       if(!answer&&explicit)answer='No matching method or release unavailable. Try “Find current with 12 V and 4 ohms”.';
     }
     if(answer){
       const reply=label+'\n\n'+answer;
-      const meta={conversationId:body.conversationId||crypto.randomUUID(),answerSource:local?'local_reason1':'published_reason1',contextTurns:0};
+      const meta={conversationId:body.conversationId||crypto.randomUUID(),answerSource:label==='BRIE · Knowledge'?'knowledge':local?'local_reason1':'published_reason1',contextTurns:0};
       if(url.pathname.endsWith('/stream')){
         const event=(name,data)=>'event: '+name+'\ndata: '+JSON.stringify(data)+'\n\n';
         return new Response(event('meta',meta)+event('token',{token:reply})+event('done',{}),{headers:{'Content-Type':'text/event-stream; charset=utf-8'}});
       }
-      return Response.json({...meta,reply,model:local?'brie-reason-1-local':'brie-reason-1-published',modelUsed:true,sources:[],fromScratch:true});
+      return Response.json({...meta,reply,model:label==='BRIE · Knowledge'?'brie-knowledge':local?'brie-reason-1-local':'brie-reason-1-published',modelUsed:true,sources:[],fromScratch:true});
     }
     // Remove local exchanges before sending history to the normal cloud assistant.
     if(Array.isArray(body.conversationHistory)){

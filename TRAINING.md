@@ -28,3 +28,16 @@ Build-pack generates 40,000 synthetic worked questions, 1,000 per task. The brow
 The checked-in reason-release.json is a gzip-compressed quantized delta over the pinned base, plus vocabulary and routing data. Pages carries a copy. A web worker also checks the public main branch for newer releases. It sends no chat text to GitHub. /published selects this model even with local mode enabled. Standard chat tries published matches before existing cloud responses, except for Scope, shortcuts, commands or local mode. Ordinary released models answer exact normalized prompts or /published queries. Publishing future files requires an authenticated GitHub commit. Keep private data out of public releases and review output before publishing. Browser training saves locally by default.
 
 The regression check uses new values for each known pattern, eight individually specified expected answers, and three abstention checks. The generated pattern checks use the same calculator and do not measure general reasoning.
+
+## Knowledge and conversation
+
+The web client loads a separate BRIE dialogue network (web/dialogue.json), a dialogue-act classifier (web/intent.json), engineering notes and the WordNet index. The existing Reason 1 checkpoint remains available via /published or /trained. Use /general for an explicit knowledge question. Recent turns are used only when chat history is enabled. An ordinary matched knowledge question can be answered before Scope or the private model. Existing slash commands and personal shortcuts have priority.
+
+Reproduce with Python 3, NumPy and scikit-learn. Unpack the NLTK data mirror of Princeton WordNet 3.0 into wordnet/ and keep the LICENSE. The original terms are also in web/wordnet-license.txt, the compressed index and both JSON models. Source archive at https://raw.githubusercontent.com/nltk/nltk_data/gh-pages/packages/corpora/wordnet.zip
+
+    python knowledge.py
+    python dialogue.py
+    python intent.py
+    node --experimental-default-type=module dialog-test.mjs
+
+The compressed dictionary has 117,659 senses. The semantic model uses 24-dimensional truncated SVD over TF-IDF for related concepts. The dialogue network uses a 64-unit hidden layer, a dialogue act and three previous tokens to generate words and copy slots. Four epochs trained on 1,315,845 gloss positions plus repeated conversational forms. The intent classifier fits 38,334 distinct synthetic variations. These are not human chat transcripts. Answers combine graph traversal, semantic similarity, spelling correction, lexical definitions and learned sentence forms. This is a bounded model and can confuse meanings. It does not provide current facts or unrestricted text generation. On first dictionary use the web worker fetches about 5.3 MB from Pages. Small study questions skip that download.
