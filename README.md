@@ -72,7 +72,7 @@ build remains usable. Native builds do not include this web panel. Run
 
 ```powershell
 flutter pub get
-flutter run --dart-define=BRIE_API_BASE_URL=https://brie-tiny-api.geobrie112.workers.dev
+flutter run --dart-define=BRIE_API_BASE_URL=https://brie-api.geobrie112.workers.dev
 ```
 
 ## Run Model Server
