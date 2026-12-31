@@ -132,7 +132,7 @@
     });
   }
   const send=window.fetch.bind(window);
-  const allowed=new Set(['https://brie-api.geobrie112.workers.dev','https://brie-tiny-api.geobrie112.workers.dev']);
+  const allowed=new Set(['https://brie-api.geobrie112.workers.dev']);
   window.fetch=async function(input,init) {
     const url=new URL(input instanceof Request?input.url:String(input),location.href);
     const method=(init?.method||input?.method||'GET').toUpperCase();
@@ -153,7 +153,18 @@
     const recent=turns.slice(-4).some(t=>t.role==='assistant'&&t.content.includes('BRIE · Knowledge'));
     const domain=prefs.scope||body.mode==='pentest-legal';
     const eligible=general||ordinary&&(!local&&!domain||study||recent&&follow||/^(what is|what are|what does|explain|define|compare|is a |is an |who is|how are you|hello|hey|hi |tell me about|give me an example|what's|what is the difference)/i.test(msg)&&!/(scope|security|cyber|audit|privacy|consent|evidence|pentest|legal|attack|vulnerabil|malware|report|permission)/i.test(msg));
-    if(eligible&&msg.length<400){
+    const desk=window.brieDesk;
+    const selected=desk?.mode()||'deep';
+    const research=!domain&&!local&&(/^\/(?:research|search)\b/i.test(msg)||ordinary&&selected==='research');
+    if(ordinary&&!domain&&!local&&!research){
+      answer=desk?.recall(msg)||'';
+      if(answer)label='BRIE · Approved';
+      if(!answer && desk?.calculate){
+        answer=desk.calculate(msg,selected==='fast')||'';
+        if(answer)label='BRIE · Calculation';
+      }
+    }
+    if(!answer&&!research&&eligible&&msg.length<400){
       label='BRIE · Knowledge';
       answer=await publishedReply(msg.replace(/^\/general\s*/i,''),false,{history:turns,brief:compile(prefs,msg).preferences.brief,name:compile(prefs,msg).preferences.name}).catch(()=>'');
       if(general&&!answer)answer='I could not identify that topic. Try a shorter term or name the subject.';
@@ -162,7 +173,7 @@
       label=localTag;
       answer=await localReply(msg.replace(cmd,'')).catch(()=>'Could not load your local model. Open Training to check it. No cloud fallback was used.');
       if(!answer)answer='No matching method in this local pack. Try /published or turn off local mode for regular chat.';
-    }else if(!answer&&(explicit||ordinary&&!domain)){
+    }else if(!answer&&(explicit||ordinary&&!domain&&!research)){
       label='BRIE Reason 1 · Published';
       answer=await publishedReply(msg.replace(pub,''),explicit).catch(()=>'');
       if(!answer&&explicit)answer='No matching method or release unavailable. Try “Find current with 12 V and 4 ohms”.';
@@ -178,12 +189,17 @@
     }
     // Remove local exchanges before sending history to the normal cloud assistant.
     if(Array.isArray(body.conversationHistory)){
-      const isLocal=t=>t?.role==='assistant'&&String(t.content).includes(localTag);
+      const isLocal=t=>t?.role==='assistant'&&(String(t.content).includes(localTag)||String(t.content).startsWith('BRIE · Approved'));
       body.conversationHistory=body.conversationHistory.filter((t,i,arr)=>!isLocal(t)&&
         !(t?.role==='user'&&(cmd.test(String(t.content).trim())||isLocal(arr[i+1]))));
     }
     const next=prepare(body,readSettings());
+    if(!domain&&!local&&ordinary&&desk){
+      next.mode=selected;
+      if(selected==='fast')next.preferences.noWeb=true;
+    }
     const response=await send(new Request(req,{body:JSON.stringify(next)}));
+    if(response.ok&&research&&desk)desk.capture(msg,response.clone());
     if(response.status===401){try{localStorage.removeItem('flutter.brie_api_token');}catch{}}
     if(!response.ok && url.pathname.endsWith('/stream')){
       const reason=response.status===401?'Your BRIE session expired. Refresh this tab to sign in again.':
