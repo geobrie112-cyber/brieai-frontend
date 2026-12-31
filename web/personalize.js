@@ -114,6 +114,23 @@
       });
     }finally{clearTimeout(timer);worker.terminate()}
   }
+  let publicWorker,sequence=0;
+  function publishedReply(message,explicit){
+    return new Promise(resolve=>{
+      publicWorker??=new Worker('/public-chat.js',{type:'module'});
+      const id=++sequence,worker=publicWorker;
+      const finish=answer=>{
+        clearTimeout(timer);worker.removeEventListener('message',receive);worker.removeEventListener('error',fail);
+        resolve(answer);
+      };
+      const receive=({data})=>{if(data.id===id)finish(data.answer)};
+      const fail=()=>finish('');
+      const timer=setTimeout(fail,18000);
+      worker.addEventListener('message',receive);
+      worker.addEventListener('error',fail);
+      worker.postMessage({message,explicit,id});
+    });
+  }
   const send=window.fetch.bind(window);
   const allowed=new Set(['https://brie-api.geobrie112.workers.dev','https://brie-tiny-api.geobrie112.workers.dev']);
   window.fetch=async function(input,init) {
@@ -124,15 +141,26 @@
     const body=await req.clone().json();
     if(typeof body?.message!=='string')return send(req);
     const cmd=/^\/trained(?:\s+|$)/i;
-    if(enabled()||cmd.test(body.message.trim())){
-      const answer=await localReply(body.message.trim().replace(cmd,'')).catch(()=>'Could not load your local model. Open Training to check it. No cloud fallback was used.');
-      const reply=localTag+'\n\n'+answer;
-      const meta={conversationId:body.conversationId||crypto.randomUUID(),answerSource:'local_reason1',contextTurns:0};
+    const msg=body.message.trim(),pub=/^\/published(?:\s+|$)/i;
+    const explicit=pub.test(msg),local=!explicit&&(enabled()||cmd.test(msg));
+    const prefs=readSettings();
+    let answer='',label=localTag;
+    if(local){
+      answer=await localReply(msg.replace(cmd,'')).catch(()=>'Could not load your local model. Open Training to check it. No cloud fallback was used.');
+      if(!answer)answer='No matching method in this local pack. Try /published or turn off local mode for regular chat.';
+    }else if(explicit||(!msg.startsWith('/')&&!prefs.scope&&body.mode!=='pentest-legal'&&!compile(prefs,msg).preferences.shortcut)){
+      label='BRIE Reason 1 · Published';
+      answer=await publishedReply(msg.replace(pub,''),explicit).catch(()=>'');
+      if(!answer&&explicit)answer='No matching method or release unavailable. Try “Find current with 12 V and 4 ohms”.';
+    }
+    if(answer){
+      const reply=label+'\n\n'+answer;
+      const meta={conversationId:body.conversationId||crypto.randomUUID(),answerSource:local?'local_reason1':'published_reason1',contextTurns:0};
       if(url.pathname.endsWith('/stream')){
         const event=(name,data)=>'event: '+name+'\ndata: '+JSON.stringify(data)+'\n\n';
         return new Response(event('meta',meta)+event('token',{token:reply})+event('done',{}),{headers:{'Content-Type':'text/event-stream; charset=utf-8'}});
       }
-      return Response.json({...meta,reply,model:'brie-reason-1-local',modelUsed:true,sources:[],fromScratch:true});
+      return Response.json({...meta,reply,model:local?'brie-reason-1-local':'brie-reason-1-published',modelUsed:true,sources:[],fromScratch:true});
     }
     // Remove local exchanges before sending history to the normal cloud assistant.
     if(Array.isArray(body.conversationHistory)){

@@ -1,0 +1,10 @@
+import {initial,train,generate} from './web/full.js';
+import {examples,tasks} from './web/tasks.js';
+import fs from 'node:fs';
+import v8 from 'node:v8';
+const raw=fs.readFileSync(process.argv[2],'utf8');
+let seed=254;
+Math.random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
+const m=train({raw,epochs:14,rate:.025},d=>{if(d.epoch||d.info)console.log(d)});
+fs.writeFileSync('out.model',v8.serialize(m));
+for(const x of examples(1))console.log(x.task,generate(m,x.prompt));

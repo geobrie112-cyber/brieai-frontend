@@ -13,14 +13,16 @@ button,.btn,input,textarea,select{font:inherit;border:1px solid #d8dbea;border-r
 <p>Fine-tune all <b>11,604,992 parameters</b> of BRIE Reason 1 on your CPU. Keep this tab open. Large runs can take hours. <a href="/personal">Open the smaller Personal 1 studio</a></p>
 <div class="grid"><section>
 <div class="line"><h2>Dataset</h2><button id="sample">Load example</button></div>
-<label class="drop btn" id="drop"><input id="file" type="file" accept=".txt,.tsv,.jsonl"><span id="filename">Choose a file or drop it here</span><br><small>TXT · TSV · JSONL &nbsp; / &nbsp; 1 MB max</small></label>
+<div class="line"><button class="primary" id="pack">Load 40,000 problems</button><button id="clear">Clear</button></div>
+<p>40 methods in maths, circuits, physics and everyday calculations. Identical solution methods train once per epoch. Code evaluates the numbers.</p>
+<label class="drop btn" id="drop"><input id="file" type="file" accept=".txt,.tsv,.jsonl"><span id="filename">Choose a file or drop it here</span><br><small>TXT · TSV · JSONL &nbsp; / &nbsp; 10 MB max</small></label>
 <label for="raw">Preview and edit</label>
 <textarea rows="6" id="raw" maxlength="1000000" placeholder="Paste text here or load the example…" spellcheck="false"></textarea>
 <small id="size">0 rows</small>
 <details><summary>How to format your data</summary>
 <p>Use one sentence per line for text generation, or one prompt and answer separated by a tab. For JSONL, use one object per line.</p>
 <code>{"prompt":"Unit of power?","completion":"Watt."}</code>
-<p>No header. Up to 1,500 rows, 96 tokens per field, 12,000 reply tokens and 612 different prompts and 1,464 distinct reply tokens. Use a different prompt per answer. Plain text shares one prompt. With 10+ rows the last 10% (rounded down) are reserved for validation.</p></details>
+<p>For ordinary text and prompt pairs, use no header. Up to 1,500 rows, 96 tokens per field, 12,000 reply tokens and 612 different prompts and 1,464 distinct reply tokens. Use a different prompt per answer. Plain text shares one prompt. For ordinary files with 10+ rows the last 10% (rounded down) are reserved for validation.</p></details>
 <div class="line"><label>Epochs<select id="epochs"><option>1</option><option>5</option><option selected>10</option><option>15</option><option>30</option><option>60</option></select></label><label>Learning rate<select id="rate"><option>0.005</option><option selected>0.025</option><option>0.04</option></select></label></div>
 <label><input type="checkbox" id="resume" disabled> Continue from saved weights</label>
 <div class="line" style="margin-top:14px"><button id="start" class="primary">Start training</button><button disabled id="stop">Stop</button></div>
@@ -36,12 +38,16 @@ button,.btn,input,textarea,select{font:inherit;border:1px solid #d8dbea;border-r
 <section><div class="line"><h2>Full model</h2><span class="tag">Reason 1 · 11.6M</span></div>
 <p id="saved">Checking this browser…</p>
 <div class="tools"><button id="export" disabled>Export model</button><button id="import">Import model</button><input hidden id="restore" type="file" accept=".brie"><button disabled id="erase">Delete model</button></div>
+<details id="github"><summary>Publish a model through GitHub</summary>
+<p>Public releases include prompts, tokens and weights. Use only material you want everyone to see. Your private .brie backup stays separate.</p>
+<button id="publish" disabled>Download public release</button>
+<p>Sign in as the repository owner and <a href="https://github.com/geobrie112-cyber/brieai-frontend/upload/main/web" target="_blank" rel="noopener noreferrer">upload reason-release.json to GitHub</a> with that exact name. Review and commit on main. The app checks for approved releases when opened. Allow time for GitHub caching. Use /published to test it.</p></details>
 <label><input id="active" type="checkbox" disabled> Use my saved model for all main chat messages</label>
-<p>Checked automatically after saving. <a href="/">Open main chat ↗</a> to try it. Turn it off for standard BRIE, then use <b>/trained</b> for individual questions. Model replies use your nearest training prompt, without tools, Scope or conversation history.</p>
+<p>Checked automatically after saving. <a href="/">Open main chat ↗</a> to try it. Turn it off for standard BRIE, then use <b>/trained</b> for individual questions. Use /published to test the public release. Local mode skips server tools, Scope and chat history.</p>
 <form id="test" class="line"><input id="query" aria-label="Test prompt" maxlength="600" placeholder="Ask about your training data"><button class="primary" id="ask" disabled>Generate</button></form>
 <div id="reply" hidden aria-live="polite"></div>
 <p>For plain text, leave the prompt empty. Small datasets can lead to repeated or memorized phrases. Token accuracy measures training predictions, not factual correctness.</p>
 </section>
-<footer>Your dataset and saved model stay in this browser. Backups (~46 MB) include prompts and vocabulary. Clear site data only after exporting. Standard chat and other devices keep the public model. Avoid sensitive data in chat history.</footer>
-</main><script src="fullstudio.js"></script></body></html>
+<footer>Your dataset and saved model stay in this browser. Backups (~46 MB) include prompts and vocabulary. Clear site data only after exporting. Standard chat uses the published model for matching questions. Avoid sensitive data in chat history.</footer>
+</main><script src="fullstudio.js?v=2"></script></body></html>
 

@@ -2,7 +2,7 @@ import {initial,train,generate} from './web/full.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-const raw=vm.runInNewContext(fs.readFileSync('web/fullstudio.js','utf8').split("$('raw').value=")[1].split(';')[0]);
+const raw=vm.runInNewContext(fs.readFileSync('web/fullstudio.js','utf8').split("$('sample').onclick")[1].split("$('raw').value=")[1].split(';')[0]);
 let base=initial(),m=initial();assert.equal(m.w.length,11604992);
 train({raw,model:m,epochs:10,rate:.025},d=>{if(d.epoch)console.log(d.epoch,d.loss,d.accuracy,generate(m,'Power unit'))});
 for(const r of [0,1466,2932,4398,5010,6475])assert(m.w.subarray(r*1792,(r+1)*1792).some((x,i)=>x!==base.w[r*1792+i]));

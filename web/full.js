@@ -1,3 +1,4 @@
+import {compilePack,route,solve,tasks} from './tasks.js';
 // BRIE Reason 1, trainable float32 copy of the deployed two-bit checkpoint.
 import original,{parts} from './brain.js';
 const D=1792,V=1466,C=612,O=3*V+C,end='<eos>',size=(O+V)*D;
@@ -96,8 +97,16 @@ export function network(m){
   return {step,reset};
 }
 export function train({raw,epochs,rate,model},report){
-  const rows=parse(raw),m=model||initial();
-  const hold=rows.length>=10?Math.floor(rows.length/10):0;
+  const packed=/^\s*\{\s*"task"\s*:/.test(raw);
+  if(model&&!!model.pack!==packed)throw Error('Start a fresh run when switching dataset types.');
+  const m=model||initial();
+  if(packed){
+    const pack=compilePack(raw);
+    raw=pack.raw;
+    m.pack={routes:pack.routes,counts:pack.counts};
+  }
+  const rows=parse(raw);
+  const hold=!packed&&rows.length>=10?Math.floor(rows.length/10):0;
   const valid=rows.splice(rows.length-hold);
   const ids=new Map(m.v.map((s,i)=>[s,i])),used=new Set(m.used);
   const terms=new Set(rows.flatMap(r=>r.y));
@@ -117,7 +126,7 @@ export function train({raw,epochs,rate,model},report){
   }
   for(const r of valid)r.id=Math.max(0,nearest(m.questions,normalize(r.q)));
   const net=network(m);
-  report({info:true,train:rows.length,hold,words:m.used.length});
+  report({info:true,examples:packed?Object.values(m.pack.counts).reduce((x,y)=>x+y):0,train:rows.length,hold,words:m.used.length});
   let last=0;
   const length=rows.concat(valid).reduce((n,r)=>n+r.y.length,0);
   for(let e=1;e<=epochs;e++){
@@ -147,7 +156,9 @@ export function train({raw,epochs,rate,model},report){
   return m;
 }
 export function generate(m,q){
-  const id=nearest(m.questions,normalize(q));
+  const task=route(m.pack,q);
+  if(m.pack&&!task)return '';
+  const id=nearest(m.questions,normalize(task||q));
   if(id<0)return 'No matching training prompt. Try a related question or teach me this topic.';
   const net=network(m),out=[];
   net.reset(id);
@@ -157,6 +168,11 @@ export function generate(m,q){
     out.push(m.v[best]);
   }
   const s=out.join(' ').replace(/ ([,?!:;%])/g,'$1').trim();
+  if(task){
+    const verified=tasks[task][0].replace(/’/g," ’ ");
+    const intro=s===verified?s.replace(" ’ ","’")+'.\n':'';
+    return intro+solve(task,q);
+  }
   return s?s+(/[!?]$/.test(s)?'':'.'):'No words generated. Try more training epochs.';
 }
 if(typeof self!=='undefined')self.onmessage=({data})=>{

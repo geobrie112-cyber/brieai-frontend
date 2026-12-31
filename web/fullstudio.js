@@ -1,11 +1,12 @@
 'use strict';
 const $=id=>document.getElementById(id);
-let stored=false,model,worker,timer,points=[],busy=false;
+let big='',stored=false,model,worker,timer,points=[],busy=false;
 function status(s,bad=false){$('status').textContent=s;$('status').className=bad?'bad':''}
 function controls(lock){
   busy=lock;
+  $('publish').disabled=lock||!model;
   $('active').disabled=lock||!stored;
-  for(const id of ['start','sample','file','raw','epochs','rate','import'])$(id).disabled=lock;
+  for(const id of ['start','sample','file','raw','epochs','rate','import','pack','clear'])$(id).disabled=lock;
   for(const id of ['export','erase','resume','ask'])$(id).disabled=lock||!model;
   $('stop').disabled=!worker;
 }
@@ -38,11 +39,29 @@ async function save(m){
   catch{stored=false;mode(false);status('Storage full. Export before leaving. Chat still has the previous saved model.',true)}
   model=m;show();
 }
+function dataset(raw,name){
+  big=raw.length>1000000?raw:'';
+  $('raw').readOnly=!!big;
+  $('raw').value=big?raw.slice(0,4200).split('\n').slice(0,10).join('\n'):raw;
+  $('filename').textContent=name;
+  size();
+}
+$('clear').onclick=()=>dataset('','Choose a file or drop it here');
+$('pack').onclick=async()=>{
+  controls(true);
+  try{
+    const {examples}=await import('./tasks.js');
+    dataset([...examples()].map(x=>JSON.stringify(x)).join('\n'),'BRIE Reasoning · 40,000 examples');
+    $('query').value='Compute current with 12 V and 4 ohms';
+    $('resume').checked=false;
+    status('Ready. Training checks each worked example and groups equivalent solutions.');
+  }catch(e){status(e.message,true)}finally{controls(false)}
+};
 function size(){
-  $('size').textContent=$('raw').value.split('\n').filter(s=>s.trim()).length+' rows';
+  $('size').textContent=(big||$('raw').value).split('\n').filter(s=>s.trim()).length+' rows'+(big?' · Read-only preview of first 10. Clear to edit.':'');
 }
 $('raw').oninput=size;
-$('sample').onclick=()=>{
+$('sample').onclick=()=>{dataset('','');
   $('raw').value=['What is the unit of power?\tPower is measured in watts.',
     'What is the unit of current?\tCurrent is measured in amperes.',
     'What is the unit of voltage?\tVoltage is measured in volts.',
@@ -55,8 +74,8 @@ async function read(file){
   if(!file||busy)return;
   controls(true);
   try{
-    if(file.size>1000000||!/[.](txt|tsv|jsonl)$/i.test(file.name))throw Error('Choose TXT, TSV or JSONL up to 1 MB.');
-    $('raw').value=new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer());
+    if(file.size>10000000||!/[.](txt|tsv|jsonl)$/i.test(file.name))throw Error('Choose TXT, TSV or JSONL up to 10 MB.');
+    dataset(new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer()),file.name);
     $('filename').textContent=file.name;size();status('Review your data before training.');
   }catch(e){status(e.message,true)}
   finally{controls(false);$('file').value=''}
@@ -96,9 +115,9 @@ function run(data){
     worker.onmessage=({data:d})=>{
       if(d.error)return fail(d.error);
       if(d.answer!==undefined){
-        finish();$('reply').hidden=false;$('reply').textContent=d.answer;return;
+        finish();$('reply').hidden=false;$('reply').textContent=d.answer||'This question did not match a trained method.';return;
       }
-      if(d.info)$('stats').textContent=d.train+' training rows · '+d.hold+' validation rows · '+d.words+' active tokens';
+      if(d.info)$('stats').textContent=(d.examples?d.examples+' checked examples → ':'')+d.train+' training rows · '+d.hold+' validation rows · '+d.words+' active tokens';
       if(d.step){$('epoch').textContent=d.e+' / '+data.epochs;status('Epoch '+d.e+' · '+d.step+' / '+d.length+' tokens processed')}
       if(d.progress!=null){
         $('pct').textContent=Math.floor(d.progress*100)+'%';$('bar').value=d.progress;
@@ -115,8 +134,8 @@ function run(data){
 }
 $('start').onclick=()=>{
   if(busy)return;
-  const raw=$('raw').value;
-  if(new Blob([raw]).size>1000000)return status('Maximum dataset size is 1 MB.',true);
+  const raw=big||$('raw').value;
+  if(new Blob([raw]).size>10000000)return status('Maximum dataset size is 10 MB.',true);
   if(model&&!$('resume').checked&&!confirm('Replace your saved model when this run completes?'))return;
   points=[];plot();$('phase').textContent='Training';$('pct').textContent='0%';$('bar').value=0;
   for(const id of ['epoch','loss','acc'])$(id).textContent='—';
@@ -129,6 +148,19 @@ $('stop').onclick=()=>fail('Stopped. Previous model preserved.');
 $('test').onsubmit=e=>{
   e.preventDefault();if(!model||busy)return;
   $('reply').hidden=false;$('reply').textContent='Generating…';run({model,ask:$('query').value.trim()});
+};
+$('publish').onclick=async()=>{
+  if(!model||busy)return;
+  controls(true);
+  try{
+    const [{encode},{initial}]=await Promise.all([import('./checkpoint.js'),import('./full.js')]);
+    const release=await encode(model,initial());
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(new Blob([JSON.stringify(release)],{type:'application/json'}));
+    a.download='reason-release.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+    $('github').open=true;
+    status('Release downloaded. Only a GitHub commit makes it public.');
+  }catch(e){status(e.message,true)}finally{controls(false)}
 };
 $('export').onclick=()=>{
   const {w,...meta}=model;
@@ -146,14 +178,14 @@ $('restore').onchange=async e=>{
     if(file.size<=bytes+4||file.size>bytes+3000000)throw Error();
     const buf=await file.arrayBuffer(),n=new Uint32Array(buf,0,1)[0];
     if(n+4+bytes!==file.size)throw Error();
-    const {version,v,questions,used,epochs}=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,4,n)));
+    const {version,v,questions,used,epochs,pack}=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,4,n)));
     const w=new Float32Array(buf.slice(n+4));
     if(version!=='Reason1-F32'||!Array.isArray(v)||v.length!==1466||v[1]!=='<eos>'||
       v.some(t=>typeof t!=='string'||!t||t.length>100)||new Set(v).size!==v.length||
       !Array.isArray(questions)||!questions.length||questions.length>612||questions.some(q=>typeof q!=='string'||q.length>1000000)||
       !Array.isArray(used)||used.length>1466||!used.includes(1)||used.some(i=>!Number.isInteger(i)||i<1||i>=1466)||
       w.some(n=>!Number.isFinite(n)||Math.abs(n)>10000)||!Number.isSafeInteger(epochs)||epochs<1)throw Error();
-    if(!model||confirm('Replace saved model with this backup?'))await save({version,v,w,epochs,used,questions});
+    if(!model||confirm('Replace saved model with this backup?'))await save({version,v,w,epochs,used,questions,pack});
   }catch{status('Choose a valid BRIE Reason 1 .brie backup.',true)}
   finally{controls(false);e.target.value=''}
 };
